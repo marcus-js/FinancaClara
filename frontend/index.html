@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinancaClara | Entrar</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body {
+            display: grid;
+            place-items: center;
+            padding: 24px;
+        }
+
+        .auth-shell {
+            width: min(100%, 440px);
+        }
+
+        .brand {
+            margin-bottom: 28px;
+            text-align: center;
+        }
+
+        .brand h1 {
+            font-size: 2.4rem;
+        }
+
+        .brand p {
+            margin: 8px 0 0;
+        }
+
+        .tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 20px;
+            padding: 4px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+
+        .tab-button {
+            background: transparent;
+            border-color: transparent;
+            color: var(--muted);
+        }
+
+        .tab-button.active {
+            background: var(--blue);
+            color: #ffffff;
+        }
+
+        .auth-form {
+            display: none;
+            gap: 14px;
+        }
+
+        .auth-form.active {
+            display: grid;
+        }
+
+        .field {
+            display: grid;
+            gap: 6px;
+        }
+
+        label {
+            color: var(--muted);
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .submit-button {
+            width: 100%;
+            margin-top: 6px;
+        }
+
+        .message {
+            min-height: 24px;
+            margin-top: 16px;
+            font-size: 0.95rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <section class="auth-shell">
+        <div class="brand">
+            <h1>FinancaClara</h1>
+            <p class="text-muted">Organize sua renda, gastos e metas em um so lugar.</p>
+        </div>
+
+        <div class="card">
+            <div class="tabs" role="tablist" aria-label="Acesso">
+                <button class="tab-button active" id="loginTab" type="button" role="tab" aria-selected="true">
+                    Entrar
+                </button>
+                <button class="tab-button" id="registerTab" type="button" role="tab" aria-selected="false">
+                    Criar conta
+                </button>
+            </div>
+
+            <form class="auth-form active" id="loginForm">
+                <div class="field">
+                    <label for="loginEmail">E-mail</label>
+                    <input id="loginEmail" name="email" type="email" autocomplete="email" required>
+                </div>
+
+                <div class="field">
+                    <label for="loginSenha">Senha</label>
+                    <input id="loginSenha" name="senha" type="password" autocomplete="current-password" required>
+                </div>
+
+                <button class="submit-button" type="submit">Entrar</button>
+            </form>
+
+            <form class="auth-form" id="registerForm">
+                <div class="field">
+                    <label for="registerNome">Nome</label>
+                    <input id="registerNome" name="nome" type="text" autocomplete="name" required>
+                </div>
+
+                <div class="field">
+                    <label for="registerEmail">E-mail</label>
+                    <input id="registerEmail" name="email" type="email" autocomplete="email" required>
+                </div>
+
+                <div class="field">
+                    <label for="registerSenha">Senha</label>
+                    <input id="registerSenha" name="senha" type="password" autocomplete="new-password" required>
+                </div>
+
+                <button class="submit-button" type="submit">Criar conta</button>
+            </form>
+
+            <p class="message" id="message" aria-live="polite"></p>
+        </div>
+    </section>
+
+    <script type="module">
+        import { API_BASE } from "./js/api.js";
+
+        const loginTab = document.querySelector("#loginTab");
+        const registerTab = document.querySelector("#registerTab");
+        const loginForm = document.querySelector("#loginForm");
+        const registerForm = document.querySelector("#registerForm");
+        const message = document.querySelector("#message");
+
+        function setActiveTab(tab) {
+            const isLogin = tab === "login";
+
+            loginTab.classList.toggle("active", isLogin);
+            registerTab.classList.toggle("active", !isLogin);
+            loginTab.setAttribute("aria-selected", String(isLogin));
+            registerTab.setAttribute("aria-selected", String(!isLogin));
+
+            loginForm.classList.toggle("active", isLogin);
+            registerForm.classList.toggle("active", !isLogin);
+            message.textContent = "";
+            message.className = "message";
+        }
+
+        function setLoading(form, loading) {
+            const button = form.querySelector("button[type='submit']");
+            button.disabled = loading;
+            button.textContent = loading ? "Aguarde..." : button.dataset.label;
+        }
+
+        async function authFetch(path, payload) {
+            const response = await fetch(`${API_BASE}${path}`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const text = await response.text();
+                throw new Error(text || "Nao foi possivel concluir a solicitacao.");
+            }
+
+            return response.json();
+        }
+
+        function saveSession(data) {
+            localStorage.setItem("fc_token", data.token);
+            localStorage.setItem("fc_nome", data.nome);
+            window.location.href = "dashboard.html";
+        }
+
+        loginTab.addEventListener("click", () => setActiveTab("login"));
+        registerTab.addEventListener("click", () => setActiveTab("register"));
+
+        document.querySelectorAll("button[type='submit']").forEach((button) => {
+            button.dataset.label = button.textContent;
+        });
+
+        loginForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            setLoading(loginForm, true);
+            message.textContent = "";
+
+            try {
+                const formData = new FormData(loginForm);
+                const data = await authFetch("/api/auth/login", {
+                    email: formData.get("email"),
+                    senha: formData.get("senha")
+                });
+                saveSession(data);
+            } catch (error) {
+                message.textContent = error.message;
+                message.className = "message text-red";
+            } finally {
+                setLoading(loginForm, false);
+            }
+        });
+
+        registerForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            setLoading(registerForm, true);
+            message.textContent = "";
+
+            try {
+                const formData = new FormData(registerForm);
+                const data = await authFetch("/api/auth/register", {
+                    nome: formData.get("nome"),
+                    email: formData.get("email"),
+                    senha: formData.get("senha")
+                });
+                saveSession(data);
+            } catch (error) {
+                message.textContent = error.message;
+                message.className = "message text-red";
+            } finally {
+                setLoading(registerForm, false);
+            }
+        });
+    </script>
+</body>
+</html>
